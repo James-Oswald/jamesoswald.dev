@@ -6,6 +6,11 @@ If you contact me on anything besides these, it is unlikely I will see it.
 {{< fa-contact fa-envelope-o  "University Email" "oswalj@rpi.edu" >}}
 {{< fa-contact "fa-brands fa-discord" "Discord Username" "tenebrislux" >}}
 
+## Research Labs
+
+* [RAIR Laboratory](https://rairlab.org/)
+* [CaTS Laboratory](https://cats-laboratory.github.io/catslab/)
+
 ## Deprecated  
 
 At one time I was able to be reached through these, this is no longer the case. Currently this serves as a fun list of some of my past emails. 

@@ -34,8 +34,6 @@ The best way to see a fully correct and curated list is on my Google Scholar or 
 
 ## Social Profiles
 
-{{< fa fa-twitter "Twitter" "https://twitter.com/jozwaldus/" >}}
-
 {{< fa fa-instagram "Instagram" "https://www.instagram.com/jozwald.lang.reflect/" >}}
 
 {{< fa fa-youtube-play "Youtube" "https://www.youtube.com/channel/UCMrWGK60WZgUHch-6VjcevQ">}}
