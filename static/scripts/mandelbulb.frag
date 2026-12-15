@@ -1,150 +1,99 @@
-
-// Mandelbulb volumetric raymarcher example, THIS IS NOT MINE, all rights belong to its original author
-// loicvdb on shadertoy https://www.shadertoy.com/view/3tXXzX
-
-#version 100
-
+#version 300 es
 precision highp float;
 
-uniform float time;
-uniform vec2 mouse;       //0 to 1, screen cords
-uniform vec2 resolution;  //viewport resolution
-uniform int darkmode;     //If the hugo site is in darkmode or not
+in vec3 eye;
+in vec3 direction;
+in vec3 light;
+in vec3 rim;
 
-vec2 windowSize = resolution.xy; //resolution.xy;
-vec2 center = vec2(0.0, 0.0); 
+uniform vec2 resolution;
+uniform bool preview;
+uniform int darkmode;
+out vec4 fragColor;
 
-#define Pi 3.14159265359
-#define ViewStart 1.6
-#define ViewEnd 4.4
-
-
-//#define HQ
-
-
-#ifdef HQ
-const int CameraRaySteps = 255;
-const int ShadowRaySteps = 64;
-const float MaxTransparency = .95;
-#else
-const int CameraRaySteps = 128;
-const int ShadowRaySteps = 16;
-float MaxTransparency = .7;
-#endif
-
-vec3 DirCam = normalize(vec3(-1, 0, 0));
-vec3 PosCam = vec3(3.0, 0, .0);
-float FocalLength = 1.0;
-
-vec3 LightColor = vec3(1.5);
-vec3 LightPos;
-
-float Density = 25.0;
-float Anisotropy = .25;
-vec3 VolumeColor = vec3(.1, .15, .2);
-
-float Power;
-
-vec3 powV(vec3 v, float p){
-    return vec3(pow(v.x, p), pow(v.y, p), pow(v.z, p));
-}
-
-float maxV(vec3 v){
-    return max(max(v.x, v.y), v.z);
-}
-
-bool insideShape(vec3 pos) {
-	vec3 z = pos;
-	float r;
-	float zr;
-    float sinTheta;
-    float phi;
-    float theta;
-	for(int i = 0; i < 4; i++) {
-		r = length(z);
-		if(r>1.3) break;
-		theta = acos(z.z/r)*Power;
-		phi = atan(z.y,z.x)*Power;
-        sinTheta = sin(theta);
-		z = pow(r,Power)*vec3(sinTheta*vec2(cos(phi), sin(phi)), cos(theta)) + pos;
-	}
-	return r < 1.0 && r > .65;
-}
-
-float henyeyGreenstein(vec3 pos, vec3 dir){
-	float cosTheta = dot(dir, normalize(LightPos-pos));
- 	return Pi/4.0 * (1.0-Anisotropy*Anisotropy) / pow(1.0 + Anisotropy*Anisotropy - 2.0*Anisotropy*cosTheta, 3.0/2.0);
-}
-
-vec3 lightReceived(vec3 pos, float headStart){
-    
-    float LightDist = length(LightPos-pos);
-    vec3 LightDir = normalize(LightPos-pos);
-    
-    float stepSize = LightDist / float(ShadowRaySteps);
-    vec3 absorption = vec3(1.0);
-    
-    pos += headStart * LightDir * stepSize;
-    
-    for(int i = 0; i < ShadowRaySteps; i++){
-        if(insideShape(pos)){
-            absorption *= powV(vec3(1)-VolumeColor, stepSize*Density);
-        }
-        pos += LightDir * stepSize;
+// Triple angle doubling gives cos(8a), sin(8a) without inverse trig.
+vec2 timesEight(vec2 cs) {
+    for (int i = 0; i < 3; i++) {
+        cs = vec2(cs.x * cs.x - cs.y * cs.y, 2.0 * cs.x * cs.y);
     }
-    return absorption*LightColor / (LightDist*LightDist);
+    return cs;
 }
 
-
-vec3 rotateZ(vec3 p, float angle){
-    return vec3(cos(angle) * p.x + sin(angle) * p.y,
-                -sin(angle) * p.x + cos(angle) * p.y,
-                p.z);
+// Power-eight Mandelbulb distance estimate and minimum orbit radius.
+vec2 bulb(vec3 p) {
+    vec3 z = p;
+    float dr = 1.0;
+    float r2 = dot(z, z);
+    float trap = r2;
+    for (int i = 0; i < 10; i++) {
+        if (r2 > 4.0) break;
+        float r = sqrt(max(r2, 1e-20));
+        float xy = length(z.xy);
+        vec2 polar = timesEight(vec2(z.z, xy) / r);
+        vec2 azimuth = timesEight(z.xy / max(xy, 1e-10));
+        float r4 = r2 * r2;
+        dr = 8.0 * r4 * r2 * r * dr + 1.0;
+        z = p + r4 * r4 * vec3(azimuth * polar.y, polar.x);
+        r2 = dot(z, z);
+        trap = min(trap, r2);
+    }
+    float d = 0.25 * log(max(r2, 1.0)) * sqrt(r2) / dr;
+    return vec2(d, sqrt(trap));
 }
 
+vec3 normalAt(vec3 p, float h) {
+    vec2 k = vec2(1.0, -1.0);
+    vec3 n = k.xyy * bulb(p + k.xyy * h).x
+           + k.yyx * bulb(p + k.yyx * h).x
+           + k.yxy * bulb(p + k.yxy * h).x
+           + k.xxx * bulb(p + k.xxx * h).x;
+    return n * inversesqrt(max(dot(n, n), 1e-20));
+}
+
+float shadow(vec3 p, float h) {
+    float shade = 1.0;
+    float t = 3.0 * h;
+    for (int i = 0; i < 24; i++) {
+        float d = bulb(p + t * light).x;
+        shade = min(shade, 12.0 * d / t);
+        if (shade < 0.02 || t > 0.8 || (preview && i >= 13)) break;
+        t += max(d, 2.0 * h);
+    }
+    return shade;
+}
 
 void main() {
-    
-    //quick animation ...
-    //DirCam = rotateZ(DirCam, -time/3.0);
-    //PosCam = rotateZ(PosCam, -time/3.0);
-    Power = abs(cos(time/500000.0)) * 7.0 + 1.0;
-    LightPos = vec3(cos(mouse.x/100.0), -sin(mouse.y/100.0), cos(mouse.x/100.0)) * 1.25;
+    vec3 ray = normalize(direction);
+    // The bulb fits in a sphere of radius 2^(1/7). Skip empty rays.
+    float center = -dot(ray, eye);
+    float chord2 = center * center - dot(eye, eye) + 1.23;
+    if (chord2 <= 0.0) discard;
+    float halfChord = sqrt(chord2);
+    float t = center - halfChord;
+    float pixel = 1.0 / min(resolution.x, resolution.y);
+    float h = (preview ? 0.97 : 0.65) * pixel;
 
-    vec2 uv = (gl_FragCoord.xy - resolution.xy/2.0)/resolution.y;
-    
-    vec3 camX = vec3(-DirCam.y, DirCam.x, 0);
-	vec3 camY = cross(camX, DirCam);
-	vec3 sensorX = camX * (uv.x/length(camX));
-	vec3 sensorY = camY * (uv.y/length(camY));
-	vec3 centerSensor = PosCam - DirCam * FocalLength;
-	vec3 posOnSensor = centerSensor + sensorX + sensorY;
-	vec3 dir = normalize(PosCam - posOnSensor);
-	
-    vec3 pos = PosCam + dir*ViewStart;
-    float hg = henyeyGreenstein(pos, dir);
-    vec3 color;
-    
-    float stepSize = (ViewEnd-ViewStart) / float(CameraRaySteps);
-    vec3 absorption = vec3(1.0);
-    
-    //float headStart = texture(iChannel0, gl_FragCoord.xy/vec2(1024)).a;
-    float headStart = 0.1;
-
-    pos += dir * stepSize;
-    
-    for(int i = 0; i < CameraRaySteps; i++){
-        if(length(LightPos-pos) <.05){
-            color += 10.0*absorption*LightColor;
-            break;
+    for (int i = 0; i < 128; i++) {
+        vec3 p = eye + t * ray;
+        vec2 samplePoint = bulb(p);
+        if (samplePoint.x < h) {
+            vec3 n = normalAt(p, h);
+            float diffuse = max(0.0, dot(n, light));
+            float visibility = shadow(p + 2.0 * h * n, h);
+            float ao = exp(-0.015 * float(i));
+            float edge = pow(1.0 - clamp(dot(n, -ray), 0.0, 1.0), 3.0);
+            float specular = pow(max(dot(n, normalize(light - ray)), 0.0), 32.0);
+            vec3 stone = mix(vec3(0.15, 0.56, 0.74), vec3(0.95, 0.87, 0.71),
+                             smoothstep(0.60, 1.06, samplePoint.y));
+            vec3 color = stone * (0.33 * ao + 0.78 * diffuse * visibility);
+            color += vec3(0.34, 0.7, 0.96) * max(dot(n, rim), 0.0) * (0.4 + edge) * ao;
+            color += 0.18 * specular * visibility;
+            if (darkmode == 0) color = 0.83 * color + 0.16;
+            fragColor = vec4(color, 1.0);
+            return;
         }
-        if(insideShape(pos)){
-            color += VolumeColor*absorption*lightReceived(pos, headStart)*hg*stepSize*Density;
-            absorption *= powV(vec3(1)-VolumeColor, stepSize*Density);
-        }
-        pos += dir * stepSize;
-        if(maxV(absorption) < 1.0-MaxTransparency) break;
+        t += samplePoint.x;
+        if (t > center + halfChord || (preview && i >= 64)) break;
     }
-    
-	gl_FragColor = vec4(log(color + vec3(1.0)), 1.0);	//reduces clipping and desaturates bright colors
+    discard;
 }

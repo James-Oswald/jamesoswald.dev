@@ -19,3 +19,112 @@
 body.colorscheme-dark .background-canvas-enabled .homepage-identity {
     --homepage-identity-outline: rgba(0, 0, 0, 0.9);
 }
+
+#backgroundCanvas.littlewood {
+    --edge-fade: linear-gradient(transparent, black 14%, black 86%, transparent);
+    mask-image:
+        var(--edge-fade),
+        radial-gradient(ellipse 36rem 10rem at 50% calc(50% + 13rem), #0002 55%, black);
+    mask-composite: intersect;
+}
+
+.profile-hidden #homepage-profile {
+    visibility: hidden;
+}
+
+.profile-hidden #backgroundCanvas.littlewood {
+    mask-image: var(--edge-fade);
+}
+
+.background-canvas-enabled:not(.profile-hidden) #backgroundCanvas.mandelbulb {
+    mask-image:
+        radial-gradient(ellipse 21rem 20rem at 50% calc(50% - 5rem), #0001 40%, black),
+        radial-gradient(ellipse 38rem 12rem at 50% calc(50% + 12rem), #0001 52%, black);
+    mask-composite: intersect;
+}
+
+.shader-controls:not([hidden]) {
+    display: flex;
+    gap: 0.8rem;
+    position: fixed;
+    left: 2rem;
+    bottom: 2.5rem;
+    z-index: 100;
+}
+
+.shader-controls > *,
+.shader-picker button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    border: 0;
+    border-radius: 0.4rem;
+    font: inherit;
+    font-size: 1.4rem;
+    font-weight: 500;
+    line-height: 1.8rem;
+    color: inherit;
+    background: #eaeaea;
+}
+
+.shader-controls a,
+.shader-controls button {
+    padding: 0.6rem 1rem;
+    cursor: pointer;
+}
+
+.background-question {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding-right: 1rem;
+    margin-right: 0.3rem;
+    border-right: 1px solid #8888;
+    font-weight: 600;
+}
+
+.shader-picker a {
+    min-width: 13rem;
+    padding-inline: 0;
+    text-align: center;
+}
+
+.shader-picker button {
+    align-self: stretch;
+    background: transparent;
+}
+
+.shader-picker button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+body.colorscheme-dark .shader-controls > * {
+    background: #333;
+}
+
+.shader-controls button:enabled:is(:hover, :focus-visible) {
+    color: #1565c0;
+}
+
+body.colorscheme-dark .shader-controls button:enabled:is(:hover, :focus-visible) {
+    color: #64b5f6;
+}
+
+/* Give the controls their own row when they won't fit beside the footer. */
+@media (max-width: 1760px) {
+    .background-canvas-enabled {
+        flex-direction: column;
+    }
+
+    .background-canvas-enabled .centered {
+        flex: 1;
+        margin-top: 4rem;
+    }
+
+    .shader-controls:not([hidden]) {
+        position: static;
+        align-self: flex-start;
+        margin-left: 2rem;
+    }
+}
